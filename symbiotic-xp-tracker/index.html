@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Symbiotic XP Tracker</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #0f172a;
+      color: #f1f5f9;
+      text-align: center;
+      padding: 40px;
+    }
+    h1 {
+      color: #38bdf8;
+    }
+    input, button {
+      padding: 10px;
+      margin: 10px;
+      border-radius: 8px;
+      border: none;
+      font-size: 1rem;
+    }
+    input {
+      width: 250px;
+    }
+    button {
+      background: #38bdf8;
+      color: #0f172a;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #0ea5e9;
+    }
+    .card {
+      background: #1e293b;
+      padding: 20px;
+      margin: 20px auto;
+      border-radius: 10px;
+      max-width: 500px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+    }
+    .result {
+      font-size: 1.1rem;
+      margin-top: 15px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Symbiotic XP Tracker</h1>
+  <p>Enter Discord User ID and Guild ID to check XP progress</p>
+
+  <input type="text" id="guildId" placeholder="Enter Guild ID" />
+  <input type="text" id="userId" placeholder="Enter User ID" />
+  <button onclick="getXP()">Check XP</button>
+
+  <div id="output" class="card"></div>
+
+  <script>
+    async function getXP() {
+      const guildId = document.getElementById('guildId').value.trim();
+      const userId = document.getElementById('userId').value.trim();
+      const output = document.getElementById('output');
+      output.innerHTML = "Loading...";
+
+      if (!guildId || !userId) {
+        output.innerHTML = "Please enter both Guild ID and User ID.";
+        return;
+      }
+
+      try {
+        const res = await fetch(`/.netlify/functions/mee6-proxy?guildId=${guildId}`);
+        const data = await res.json();
+
+        if (!data.players) {
+          output.innerHTML = "No leaderboard data found.";
+          return;
+        }
+
+        const player = data.players.find(p => p.id === userId);
+        if (!player) {
+          output.innerHTML = "User not found on leaderboard.";
+          return;
+        }
+
+        const xp = player.xp;
+        let role = "None";
+        let nextXP = null;
+
+        if (xp >= 23900) {
+          role = "Syndicate (Lvl 20+)";
+        } else if (xp >= 4700) {
+          role = "Steward (Lvl 10+)";
+          nextXP = 23900;
+        } else if (xp >= 1200) {
+          role = "Initiate (Lvl 5+)";
+          nextXP = 4700;
+        } else {
+          role = "Unranked";
+          nextXP = 1200;
+        }
+
+        let progress = "";
+        if (nextXP) {
+          progress = `<p>XP to next role: <strong>${nextXP - xp}</strong></p>`;
+        }
+
+        output.innerHTML = `
+          <div class="result">
+            <p><strong>Username:</strong> ${player.username}#${player.discriminator}</p>
+            <p><strong>XP:</strong> ${xp}</p>
+            <p><strong>Current Role:</strong> ${role}</p>
+            ${progress}
+          </div>
+        `;
+      } catch (err) {
+        output.innerHTML = "Error fetching data.";
+        console.error(err);
+      }
+    }
+  </script>
+</body>
+</html>
